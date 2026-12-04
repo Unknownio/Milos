@@ -1,0 +1,49 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "SvcTrim/1.0.0": {
+        "dependencies": {
+          "System.ServiceProcess.ServiceController": "10.0.15"
+        },
+        "runtime": {
+          "SvcTrim.dll": {}
+        }
+      },
+      "System.ServiceProcess.ServiceController/10.0.15": {
+        "runtime": {
+          "lib/net10.0/System.ServiceProcess.ServiceController.dll": {
+            "assemblyVersion": "10.0.0.15",
+            "fileVersion": "10.0.1526.53008"
+          }
+        },
+        "runtimeTargets": {
+          "runtimes/win/lib/net10.0/System.ServiceProcess.ServiceController.dll": {
+            "rid": "win",
+            "assetType": "runtime",
+            "assemblyVersion": "10.0.0.15",
+            "fileVersion": "10.0.1526.53008"
+          }
+        }
+      }
+    }
+  },
+  "libraries": {
+    "SvcTrim/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    },
+    "System.ServiceProcess.ServiceController/10.0.15": {
+      "type": "package",
+      "serviceable": true,
+      "sha512": "sha512-F76lv6rSZM/tooJREAFeq9RUPEyW48ubG4co8oPN1RBG/h/Ob7dUjQfLRhaApCWqwhAeIPxzAHIPrUkE2eatzg==",
+      "path": "system.serviceprocess.servicecontroller/10.0.15",
+      "hashPath": "system.serviceprocess.servicecontroller.10.0.15.nupkg.sha512"
+    }
+  }
+}

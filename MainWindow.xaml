@@ -1,0 +1,846 @@
+<Window x:Class="SvcTrim.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SvcTrim"
+        Width="1200"
+        Height="750"
+        MinWidth="980"
+        MinHeight="580"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBgBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI Variable Text, Segoe UI"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        SourceInitialized="Window_SourceInitialized"
+        Closing="Window_Closing"
+        PreviewKeyDown="Window_PreviewKeyDown">
+
+    <Window.Resources>
+        <Style x:Key="DarkColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+            <Setter Property="Background" Value="#1D1D1D" />
+            <Setter Property="Foreground" Value="#9E9E9E" />
+            <Setter Property="FontSize" Value="11.5" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="10,8" />
+            <Setter Property="BorderBrush" Value="#2E2E2E" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type DataGridColumnHeader}">
+                        <Border x:Name="HdrBd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HdrBd" Property="Background" Value="#252525" />
+                                <Setter Property="Foreground" Value="#DCDCDC" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DarkDataGridRowStyle" TargetType="{x:Type DataGridRow}">
+            <Setter Property="Background" Value="#181818" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="BorderBrush" Value="#242424" />
+            <Setter Property="BorderThickness" Value="0,0,0,1" />
+            <Setter Property="SnapsToDevicePixels" Value="True" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="#222222" />
+                </Trigger>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#202A34" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DarkDataGridCellStyle" TargetType="{x:Type DataGridCell}">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type DataGridCell}">
+                        <Border Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="32" />
+        </Grid.RowDefinitions>
+
+        <!-- ROW 0: Header Strip -->
+        <Border Grid.Row="0"
+                Background="{StaticResource HeaderBgBrush}"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="18,12">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Image Source="pack://application:,,,/Assets/app.ico"
+                           Width="22" Height="22"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapScalingMode="HighQuality" />
+                    <TextBlock Text="SvcTrim"
+                               FontSize="16"
+                               FontWeight="SemiBold"
+                               Margin="10,0,0,0"
+                               VerticalAlignment="Center" />
+                    <Border Width="1" Height="16" Background="#383838" Margin="12,0" VerticalAlignment="Center" />
+                    <TextBlock Text="Microsoft &amp; Manual User Service Control"
+                               FontSize="12.5"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center" />
+                    <Border x:Name="ElevatedPill"
+                            Background="#1E2C21"
+                            BorderBrush="#2F4D35"
+                            BorderThickness="1"
+                            CornerRadius="3"
+                            Padding="7,2"
+                            Margin="12,0,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="ADMINISTRATOR"
+                                   FontSize="10"
+                                   FontWeight="SemiBold"
+                                   Foreground="#7CD470" />
+                    </Border>
+                </StackPanel>
+
+                <!-- Live Numeric Telemetry Counters -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Margin="0,0,15,0" VerticalAlignment="Center">
+                        <TextBlock Text="MS Running:" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RunningMsCountText" Text="0" FontSize="13.5" FontWeight="SemiBold" Foreground="#E5AE52" Margin="5,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Border Width="1" Height="14" Background="#343434" Margin="0,0,15,0" VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,15,0" VerticalAlignment="Center">
+                        <TextBlock Text="User Running:" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="RunningUserCountText" Text="0" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Border Width="1" Height="14" Background="#343434" Margin="0,0,15,0" VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,15,0" VerticalAlignment="Center">
+                        <TextBlock Text="Boot Package:" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="BootPackageCountText" Text="0" FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource AccentLightBrush}" Margin="5,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <Border Width="1" Height="14" Background="#343434" Margin="0,0,15,0" VerticalAlignment="Center" />
+
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Pinned Untouched:" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <TextBlock x:Name="PinnedUntouchedCountText" Text="0" FontSize="13.5" FontWeight="SemiBold" Foreground="#7CD470" Margin="5,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ROW 1: Non-Admin Banner -->
+        <Border x:Name="NonAdminBanner"
+                Grid.Row="1"
+                Background="{StaticResource WarningBgBrush}"
+                BorderBrush="#52401E"
+                BorderThickness="0,0,0,1"
+                Padding="18,8"
+                Visibility="Collapsed">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="&#xE7BA;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{StaticResource WarningAmberBrush}" FontSize="14" VerticalAlignment="Center" Margin="0,0,9,0" />
+                    <TextBlock Text="Read-Only Preview Mode — Stopping services and registering boot enforcement requires Administrator permissions (you can still Pin Untouch)."
+                               Foreground="#EAD49B"
+                               FontSize="12.5"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+                <Button Grid.Column="1"
+                        Style="{StaticResource Win11PrimaryButton}"
+                        Content="Relaunch as Administrator"
+                        Padding="12,5"
+                        Click="ElevateButton_Click" />
+            </Grid>
+        </Border>
+
+        <!-- ROW 2: Presets, Primary Actions, Boot Guard & View Tabs -->
+        <Border Grid.Row="2"
+                Background="{StaticResource SurfaceBgBrush}"
+                BorderBrush="{StaticResource BorderSubtleBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="18,11">
+            <StackPanel>
+                <!-- Toolbar Top Row -->
+                <Grid Margin="0,0,0,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Selection Presets -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Presets:" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Style="{StaticResource Win11Button}"
+                                Content="Safe MS"
+                                ToolTip="Selects Safe Microsoft services (skips Pinned Untouched; keeps your manual User checkboxes intact)."
+                                Margin="0,0,6,0"
+                                Click="SelectSafePreset_Click" />
+                        <Button Style="{StaticResource Win11Button}"
+                                Content="Aggressive MS"
+                                ToolTip="Selects Safe + Aggressive Microsoft services (skips Pinned Untouched; keeps your manual User checkboxes intact)."
+                                Margin="0,0,6,0"
+                                Click="SelectAggressivePreset_Click" />
+                        <Button Style="{StaticResource Win11Button}"
+                                Content="Running (Active Tab)"
+                                ToolTip="Selects currently running services in the open tab (skipping Pinned Untouched)."
+                                Margin="0,0,6,0"
+                                Click="SelectRunning_Click" />
+                        <Button Style="{StaticResource Win11Button}"
+                                Content="Clear Tab"
+                                ToolTip="Unchecks all rows in the currently open tab."
+                                Click="SelectNone_Click" />
+                    </StackPanel>
+
+                    <!-- Primary Execution Controls (Unified across MS + Manual User Services) -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Button x:Name="StopSelectedBtn"
+                                Style="{StaticResource Win11PrimaryButton}"
+                                Padding="15,6"
+                                Margin="0,0,8,0"
+                                ToolTip="Stops all checked Microsoft &amp; User services and saves them together into the Boot Package."
+                                Click="StopSelectedButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE71A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,7,0" />
+                                <TextBlock x:Name="StopSelectedBtnLabel" Text="Stop Selected" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+
+                        <Button x:Name="RestoreSelectedBtn"
+                                Style="{StaticResource Win11Button}"
+                                Content="Restore Selected"
+                                Margin="0,0,8,0"
+                                ToolTip="Restores checked Microsoft &amp; User services back to their original startup mode and removes them from the Boot Package."
+                                Click="RestoreSelectedButton_Click" />
+
+                        <Button x:Name="RestoreAllBtn"
+                                Style="{StaticResource Win11Button}"
+                                Content="Restore All Defaults"
+                                Margin="0,0,8,0"
+                                ToolTip="Reverts every modified Microsoft &amp; User service back to its baseline Windows state."
+                                Click="RestoreAllButton_Click" />
+
+                        <Button Style="{StaticResource Win11Button}"
+                                Padding="10,6"
+                                ToolTip="Rescan Windows services (F5)"
+                                Click="RefreshButton_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="&#xE72C;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <TextBlock Text="Refresh" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <Border Height="1" Background="#2D2D2D" Margin="0,0,0,10" />
+
+                <!-- Toolbar Bottom Row: Boot Persistence Switches + 3-Tab Switcher + Search -->
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Boot & Tray Persistence Switches -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox x:Name="BootKeepOffSwitch"
+                                  Style="{StaticResource Win11Switch}"
+                                  Content="Boot Guard in Tray (Keep MS + User off)"
+                                  ToolTip="Registers an elevated Windows Logon Scheduled Task that starts in the tray on boot and re-stops any selected MS or User service if an updater turns it back on."
+                                  Margin="0,0,18,0"
+                                  Click="BootKeepOffSwitch_Click" />
+
+                        <CheckBox x:Name="DisableStartupCheck"
+                                  Style="{StaticResource Win11CheckBox}"
+                                  Content="Block starting on boot (Disable Startup)"
+                                  IsChecked="True"
+                                  Click="RowSelectionCheckBox_Click"
+                                  ToolTip="Sets stopped Microsoft and User services to Startup = Disabled so Windows does not launch them at boot."
+                                  Margin="0,0,18,0" />
+
+                        <CheckBox x:Name="CloseToTrayCheck"
+                                  Style="{StaticResource Win11CheckBox}"
+                                  Content="Close to tray"
+                                  IsChecked="True"
+                                  Click="CloseToTrayCheck_Click" />
+                    </StackPanel>
+
+                    <!-- 3-Way Segmented View Switcher + Category + Search -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Border Background="#1A1A1A" BorderBrush="#383838" BorderThickness="1" CornerRadius="4" Padding="2" Margin="0,0,8,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="TabMsBtn"
+                                        Style="{StaticResource Win11Button}"
+                                        BorderThickness="0"
+                                        Background="#333333"
+                                        Padding="10,4"
+                                        Content="Microsoft Services"
+                                        Click="TabMsBtn_Click" />
+                                <Button x:Name="TabUserBtn"
+                                        Style="{StaticResource Win11Button}"
+                                        BorderThickness="0"
+                                        Background="Transparent"
+                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                        Padding="10,4"
+                                        Content="User Programs"
+                                        ToolTip="Manually select third-party / user services to stop and include in your boot package."
+                                        Click="TabUserBtn_Click" />
+                                <Button x:Name="TabCoreBtn"
+                                        Style="{StaticResource Win11Button}"
+                                        BorderThickness="0"
+                                        Background="Transparent"
+                                        Foreground="{StaticResource TextSecondaryBrush}"
+                                        Padding="10,4"
+                                        Content="Core Protected"
+                                        Click="TabCoreBtn_Click" />
+                            </StackPanel>
+                        </Border>
+
+                        <ComboBox x:Name="CategoryFilterBox"
+                                  Style="{StaticResource Win11ComboBox}"
+                                  Width="165"
+                                  Margin="0,0,8,0"
+                                  SelectionChanged="CategoryFilterBox_SelectionChanged" />
+
+                        <TextBox x:Name="SearchBox"
+                                 Style="{StaticResource Win11SearchBox}"
+                                 Width="195"
+                                 Tag="Filter services (Ctrl+F)..."
+                                 TextChanged="SearchBox_TextChanged" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+
+        <!-- ROW 3: Service Tables -->
+        <Grid Grid.Row="3">
+            <!-- Table 1: Curated Non-Essential Microsoft Services -->
+            <DataGrid x:Name="MsGrid"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      CanUserReorderColumns="False"
+                      CanUserResizeRows="False"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="None"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow"
+                      Background="{StaticResource WindowBgBrush}"
+                      BorderThickness="0"
+                      RowHeaderWidth="0"
+                      ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}"
+                      RowStyle="{StaticResource DarkDataGridRowStyle}"
+                      CellStyle="{StaticResource DarkDataGridCellStyle}"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      ScrollViewer.CanContentScroll="True">
+
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="42" CanUserSort="False">
+                        <DataGridTemplateColumn.Header>
+                            <CheckBox x:Name="MsHeaderSelectAllCheck"
+                                      Style="{StaticResource Win11CheckBox}"
+                                      ToolTip="Toggle all visible Microsoft rows"
+                                      Click="MsHeaderSelectAllCheck_Click" />
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox x:Name="RowCb"
+                                          Style="{StaticResource Win11CheckBox}"
+                                          IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          Click="RowSelectionCheckBox_Click"
+                                          HorizontalAlignment="Center" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinnedUntouched}" Value="True">
+                                        <Setter TargetName="RowCb" Property="IsEnabled" Value="False" />
+                                        <Setter TargetName="RowCb" Property="Opacity" Value="0.3" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Service" Width="235" SortMemberPath="DisplayName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontWeight="SemiBold"
+                                               FontSize="12.5"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding DisplayName}" />
+                                    <TextBlock Text="{Binding ServiceName}"
+                                               FontFamily="Cascadia Mono, Consolas"
+                                               FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Profile" Width="88" SortMemberPath="Tier">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border x:Name="TierPill"
+                                        Background="{StaticResource SafeBadgeBgBrush}"
+                                        CornerRadius="3"
+                                        Padding="7,2"
+                                        HorizontalAlignment="Left">
+                                    <TextBlock x:Name="TierTxt"
+                                               Text="{Binding TierLabel}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{StaticResource SafeBadgeFgBrush}" />
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding TierLabel}" Value="Aggressive">
+                                        <Setter TargetName="TierPill" Property="Background" Value="{StaticResource AggressiveBadgeBgBrush}" />
+                                        <Setter TargetName="TierTxt" Property="Foreground" Value="{StaticResource AggressiveBadgeFgBrush}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="Category" Binding="{Binding Category}" Width="148" IsReadOnly="True">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Setter Property="FontSize" Value="12" />
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTemplateColumn Header="State" Width="98" SortMemberPath="StatusText">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{StaticResource StatusStoppedBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="StateLbl" Text="{Binding StatusText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource StatusRunningBrush}" />
+                                        <Setter TargetName="StateLbl" Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                        <Setter TargetName="StateLbl" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Startup / Boot" Width="132" SortMemberPath="StartTypeText">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock x:Name="StartTxt" Text="{Binding StartTypeText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="BootPkgTag" Text="BootPkg " FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource AccentLightBrush}" Visibility="Collapsed" />
+                                        <TextBlock x:Name="OrigTxt" Text="{Binding OriginalStartLabel, StringFormat='orig: {0}'}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsDisabled}" Value="True">
+                                        <Setter TargetName="StartTxt" Property="Foreground" Value="{StaticResource AccentLightBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSuppressedOnBoot}" Value="True">
+                                        <Setter TargetName="BootPkgTag" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasBackup}" Value="True">
+                                        <Setter TargetName="OrigTxt" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Purpose &amp; Impact" Width="*" SortMemberPath="ImpactSummary">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding ImpactSummary}"
+                                           FontSize="12"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding ImpactSummary}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <!-- Untouch Lock Pin + Stop/Restore Buttons -->
+                    <DataGridTemplateColumn Header="Controls" Width="184" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="PinBtn"
+                                            Style="{StaticResource Win11Button}"
+                                            Padding="8,3.5"
+                                            FontSize="11"
+                                            Margin="0,0,6,0"
+                                            Content="{Binding UntouchButtonLabel}"
+                                            ToolTip="Pin as Untouched so presets and boot guard never stop this service."
+                                            Tag="{Binding}"
+                                            Click="ToggleUntouchPin_Click" />
+                                    <Button x:Name="RowActionBtn"
+                                            Style="{StaticResource Win11Button}"
+                                            Padding="9,3.5"
+                                            FontSize="11.5"
+                                            Content="Stop"
+                                            Tag="{Binding}"
+                                            Click="SingleRowAction_Click" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinnedUntouched}" Value="True">
+                                        <Setter TargetName="PinBtn" Property="Background" Value="#1E2F23" />
+                                        <Setter TargetName="PinBtn" Property="BorderBrush" Value="#3A6345" />
+                                        <Setter TargetName="PinBtn" Property="Foreground" Value="#7CD470" />
+                                        <Setter TargetName="RowActionBtn" Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsRunning}" Value="False" />
+                                            <Condition Binding="{Binding IsDisabled}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="RowActionBtn" Property="Content" Value="Restore" />
+                                    </MultiDataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Table 2: Manual User / Third-Party Program Services (Checkboxes + Same Boot Package!) -->
+            <DataGrid x:Name="UserGrid"
+                      Visibility="Collapsed"
+                      AutoGenerateColumns="False"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      CanUserReorderColumns="False"
+                      CanUserResizeRows="False"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="None"
+                      SelectionMode="Single"
+                      SelectionUnit="FullRow"
+                      Background="{StaticResource WindowBgBrush}"
+                      BorderThickness="0"
+                      RowHeaderWidth="0"
+                      ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}"
+                      RowStyle="{StaticResource DarkDataGridRowStyle}"
+                      CellStyle="{StaticResource DarkDataGridCellStyle}"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling"
+                      ScrollViewer.CanContentScroll="True">
+
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Width="42" CanUserSort="False">
+                        <DataGridTemplateColumn.Header>
+                            <CheckBox x:Name="UserHeaderSelectAllCheck"
+                                      Style="{StaticResource Win11CheckBox}"
+                                      ToolTip="Toggle all visible User Program rows"
+                                      Click="UserHeaderSelectAllCheck_Click" />
+                        </DataGridTemplateColumn.Header>
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <CheckBox x:Name="UserRowCb"
+                                          Style="{StaticResource Win11CheckBox}"
+                                          IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                          Click="RowSelectionCheckBox_Click"
+                                          HorizontalAlignment="Center" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinnedUntouched}" Value="True">
+                                        <Setter TargetName="UserRowCb" Property="IsEnabled" Value="False" />
+                                        <Setter TargetName="UserRowCb" Property="Opacity" Value="0.3" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="User / 3rd-Party Service (Check to Stop &amp; Block on Boot)" Width="290" SortMemberPath="DisplayName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}"
+                                               FontWeight="SemiBold"
+                                               FontSize="12.5"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding DisplayName}" />
+                                    <TextBlock Text="{Binding ServiceName}"
+                                               FontFamily="Cascadia Mono, Consolas"
+                                               FontSize="11"
+                                               Foreground="{StaticResource TextMutedBrush}"
+                                               Margin="0,1,0,0" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="Publisher / Vendor" Binding="{Binding Publisher}" Width="185" IsReadOnly="True">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                <Setter Property="FontSize" Value="12" />
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTemplateColumn Header="State" Width="98" SortMemberPath="StatusText">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Ellipse x:Name="Dot" Width="7" Height="7" Fill="{StaticResource StatusStoppedBrush}" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <TextBlock x:Name="StateLbl" Text="{Binding StatusText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                        <Setter TargetName="Dot" Property="Fill" Value="{StaticResource StatusRunningBrush}" />
+                                        <Setter TargetName="StateLbl" Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+                                        <Setter TargetName="StateLbl" Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Startup / Boot" Width="135" SortMemberPath="StartTypeText">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock x:Name="StartTxt" Text="{Binding StartTypeText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock x:Name="BootPkgTag" Text="BootPkg " FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource AccentLightBrush}" Visibility="Collapsed" />
+                                        <TextBlock x:Name="OrigTxt" Text="{Binding OriginalStartLabel, StringFormat='orig: {0}'}" FontSize="10.5" Foreground="{StaticResource TextMutedBrush}" Visibility="Collapsed" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsDisabled}" Value="True">
+                                        <Setter TargetName="StartTxt" Property="Foreground" Value="{StaticResource AccentLightBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsSuppressedOnBoot}" Value="True">
+                                        <Setter TargetName="BootPkgTag" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasBackup}" Value="True">
+                                        <Setter TargetName="OrigTxt" Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Executable Path" Width="*" SortMemberPath="BinaryPath">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding BinaryPath}"
+                                           FontFamily="Cascadia Mono, Consolas"
+                                           FontSize="11"
+                                           Foreground="{StaticResource TextMutedBrush}"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding BinaryPath}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTemplateColumn Header="Controls" Width="184" CanUserSort="False">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="PinBtn"
+                                            Style="{StaticResource Win11Button}"
+                                            Padding="8,3.5"
+                                            FontSize="11"
+                                            Margin="0,0,6,0"
+                                            Content="{Binding UntouchButtonLabel}"
+                                            ToolTip="Pin as Untouched so you never accidentally select or stop this user program."
+                                            Tag="{Binding}"
+                                            Click="ToggleUntouchPin_Click" />
+                                    <Button x:Name="RowActionBtn"
+                                            Style="{StaticResource Win11Button}"
+                                            Padding="9,3.5"
+                                            FontSize="11.5"
+                                            Content="Stop"
+                                            Tag="{Binding}"
+                                            Click="SingleRowAction_Click" />
+                                </StackPanel>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsPinnedUntouched}" Value="True">
+                                        <Setter TargetName="PinBtn" Property="Background" Value="#1E2F23" />
+                                        <Setter TargetName="PinBtn" Property="BorderBrush" Value="#3A6345" />
+                                        <Setter TargetName="PinBtn" Property="Foreground" Value="#7CD470" />
+                                        <Setter TargetName="RowActionBtn" Property="IsEnabled" Value="False" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsRunning}" Value="False" />
+                                            <Condition Binding="{Binding IsDisabled}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter TargetName="RowActionBtn" Property="Content" Value="Restore" />
+                                    </MultiDataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Table 3: Hard-Protected Core Windows OS Services (Strictly Read-Only) -->
+            <DataGrid x:Name="CoreGrid"
+                      Visibility="Collapsed"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      CanUserReorderColumns="False"
+                      CanUserResizeRows="False"
+                      HeadersVisibility="Column"
+                      GridLinesVisibility="None"
+                      SelectionMode="Single"
+                      Background="{StaticResource WindowBgBrush}"
+                      BorderThickness="0"
+                      RowHeaderWidth="0"
+                      ColumnHeaderStyle="{StaticResource DarkColumnHeaderStyle}"
+                      RowStyle="{StaticResource DarkDataGridRowStyle}"
+                      CellStyle="{StaticResource DarkDataGridCellStyle}"
+                      VirtualizingPanel.IsVirtualizing="True"
+                      VirtualizingPanel.VirtualizationMode="Recycling">
+
+                <DataGrid.Columns>
+                    <DataGridTemplateColumn Header="Core Windows Service (Read-Only)" Width="260" SortMemberPath="DisplayName">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" FontSize="12.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayName}" />
+                                    <TextBlock Text="{Binding ServiceName}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Foreground="{StaticResource TextMutedBrush}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+
+                    <DataGridTextColumn Header="State" Binding="{Binding StatusText}" Width="105">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Setter Property="FontSize" Value="12" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Startup" Binding="{Binding StartTypeText}" Width="130">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+                                <Setter Property="FontSize" Value="12" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Protection Rule" Binding="{Binding ProtectionReason}" Width="255">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="#7CD470" />
+                                <Setter Property="FontSize" Value="12" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+
+                    <DataGridTextColumn Header="Binary Path" Binding="{Binding BinaryPath}" Width="*">
+                        <DataGridTextColumn.ElementStyle>
+                            <Style TargetType="{x:Type TextBlock}">
+                                <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+                                <Setter Property="FontFamily" Value="Cascadia Mono, Consolas" />
+                                <Setter Property="FontSize" Value="11" />
+                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                <Setter Property="ToolTip" Value="{Binding BinaryPath}" />
+                            </Style>
+                        </DataGridTextColumn.ElementStyle>
+                    </DataGridTextColumn>
+                </DataGrid.Columns>
+            </DataGrid>
+        </Grid>
+
+        <!-- ROW 4: Bottom Status Bar -->
+        <Border Grid.Row="4"
+                Background="#141414"
+                BorderBrush="#292929"
+                BorderThickness="0,1,0,0"
+                Padding="18,0">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse x:Name="StatusFooterDot" Width="6" Height="6" Fill="#6CCB5F" Margin="0,0,8,0" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatusFooterText"
+                               Text="Ready"
+                               FontSize="11.5"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="Tray Icon Active"
+                               FontSize="11.5"
+                               Foreground="{StaticResource TextMutedBrush}"
+                               VerticalAlignment="Center"
+                               Margin="0,0,14,0" />
+                    <Button Style="{StaticResource Win11Button}"
+                            Padding="8,2"
+                            FontSize="11"
+                            Content="Open Backup Folder"
+                            Click="OpenBackupFolder_Click" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
