@@ -7,19 +7,14 @@ using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
-using SvcTrim.Models;
-using SvcTrim.Services;
+using Milos.Models;
+using Milos.Services;
 
-namespace SvcTrim;
+namespace Milos;
 
 public partial class MainWindow : Window
 {
-    private enum ActiveTab
-    {
-        Microsoft = 0,
-        UserPrograms = 1,
-        CoreProtected = 2
-    }
+    private enum ActiveTab { Microsoft, UserPrograms, CoreProtected }
 
     private readonly App _app;
     private readonly ObservableCollection<ManagedServiceItem> _msItems = [];
@@ -58,19 +53,16 @@ public partial class MainWindow : Window
 
     private void Window_SourceInitialized(object sender, EventArgs e)
     {
-        var hwnd = new WindowInteropHelper(this).Handle;
-        SecurityHelper.ApplyWin11DarkWindowChrome(hwnd, smallRounded: false);
+        SecurityHelper.ApplyWin11DarkWindowChrome(new WindowInteropHelper(this).Handle);
     }
 
     private void InitializeCategories()
     {
         _isLoadingUi = true;
         CategoryFilterBox.Items.Clear();
-        CategoryFilterBox.Items.Add("All Categories");
+        CategoryFilterBox.Items.Add("All categories");
         foreach (var cat in ServiceCatalog.Entries.Select(e => e.Category).Distinct())
-        {
             CategoryFilterBox.Items.Add(cat);
-        }
         CategoryFilterBox.SelectedIndex = 0;
         _isLoadingUi = false;
     }
@@ -91,11 +83,10 @@ public partial class MainWindow : Window
             BootKeepOffSwitch.IsChecked = cfg.EnforceOnBoot && BootSchedulerService.IsBootTaskRegistered();
             CloseToTrayCheck.IsChecked = cfg.MinimizeToTrayOnClose;
 
-            var prevMsSelected = _msItems.Count > 0
+            var prevMs = _msItems.Count > 0
                 ? _msItems.Where(i => i.IsSelected).Select(i => i.ServiceName).ToHashSet(StringComparer.OrdinalIgnoreCase)
                 : null;
-
-            var prevUserSelected = _userItems.Count > 0
+            var prevUser = _userItems.Count > 0
                 ? _userItems.Where(i => i.IsSelected).Select(i => i.ServiceName).ToHashSet(StringComparer.OrdinalIgnoreCase)
                 : null;
 
@@ -104,48 +95,37 @@ public partial class MainWindow : Window
             _msItems.Clear();
             foreach (var item in snapshot.MicrosoftServices)
             {
-                if (prevMsSelected != null && !item.IsPinnedUntouched)
-                    item.IsSelected = prevMsSelected.Contains(item.ServiceName);
+                if (prevMs != null && !item.IsPinnedUntouched)
+                    item.IsSelected = prevMs.Contains(item.ServiceName);
                 _msItems.Add(item);
             }
 
             _userItems.Clear();
             foreach (var item in snapshot.UserProgramServices)
             {
-                if (prevUserSelected != null && !item.IsPinnedUntouched)
-                    item.IsSelected = prevUserSelected.Contains(item.ServiceName);
+                if (prevUser != null && !item.IsPinnedUntouched)
+                    item.IsSelected = prevUser.Contains(item.ServiceName);
                 _userItems.Add(item);
             }
 
             _coreItems.Clear();
             foreach (var item in snapshot.CoreProtectedServices)
-            {
                 _coreItems.Add(item);
-            }
 
             UpdateHeaderCounters(cfg);
 
-            TabMsBtn.Content = $"Microsoft Services ({_msItems.Count})";
-            TabUserBtn.Content = $"User Programs - Manual ({_userItems.Count})";
-            TabCoreBtn.Content = $"Core OS Locked ({_coreItems.Count})";
+            TabMsBtn.Content = $"Microsoft ({_msItems.Count})";
+            TabUserBtn.Content = $"User Programs ({_userItems.Count})";
+            TabCoreBtn.Content = $"Core OS ({_coreItems.Count})";
 
             UpdateSelectedButtonCount();
             _msView.Refresh();
             _userView.Refresh();
             _coreView.Refresh();
 
-            if (!string.IsNullOrWhiteSpace(customStatusMessage))
-            {
-                SetStatus(customStatusMessage, isBusy: false);
-            }
-            else
-            {
-                int runningMs = _msItems.Count(x => x.IsRunning);
-                int runningUser = _userItems.Count(x => x.IsRunning);
-                SetStatus(
-                    $"Scanned {_msItems.Count} MS services ({runningMs} running) and {_userItems.Count} User Program services ({runningUser} running).",
-                    isBusy: false);
-            }
+            SetStatus(customStatusMessage ??
+                $"Scanned {_msItems.Count} Microsoft services ({_msItems.Count(x => x.IsRunning)} running) and {_userItems.Count} program services ({_userItems.Count(x => x.IsRunning)} running).",
+                isBusy: false);
         }
         finally
         {
@@ -156,95 +136,68 @@ public partial class MainWindow : Window
     private void UpdateHeaderCounters(AppConfig cfg)
     {
         int runningMs = _msItems.Count(x => x.IsRunning);
-        int runningUser = _userItems.Count(x => x.IsRunning);
-        int bootPkgCount = cfg.SuppressedServices.Count;
-        int pinnedCount = cfg.PinnedUntouchedServices.Count;
-
         RunningMsCountText.Text = runningMs.ToString();
-        RunningMsCountText.Foreground = runningMs == 0
-            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(124, 212, 112))
-            : new SolidColorBrush(System.Windows.Media.Color.FromRgb(229, 174, 82));
-
-        RunningUserCountText.Text = runningUser.ToString();
-        BootPackageCountText.Text = bootPkgCount.ToString();
-        PinnedUntouchedCountText.Text = pinnedCount.ToString();
+        RunningMsCountText.Foreground = new SolidColorBrush(runningMs == 0
+            ? System.Windows.Media.Color.FromRgb(124, 212, 112)
+            : System.Windows.Media.Color.FromRgb(229, 174, 82));
+        RunningUserCountText.Text = _userItems.Count(x => x.IsRunning).ToString();
+        BootPackageCountText.Text = cfg.SuppressedServices.Count.ToString();
+        PinnedUntouchedCountText.Text = cfg.PinnedUntouchedServices.Count.ToString();
     }
+
+    private string Query => SearchBox.Text?.Trim() ?? string.Empty;
 
     private bool FilterMsItem(object obj)
     {
-        if (obj is not ManagedServiceItem item)
+        if (obj is not ManagedServiceItem item) return false;
+        if (CategoryFilterBox.SelectedIndex > 0 && CategoryFilterBox.SelectedItem is string cat &&
+            !string.Equals(item.Category, cat, StringComparison.OrdinalIgnoreCase))
             return false;
-
-        if (CategoryFilterBox.SelectedIndex > 0 &&
-            CategoryFilterBox.SelectedItem is string selectedCat &&
-            !string.Equals(item.Category, selectedCat, StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        string query = SearchBox.Text?.Trim() ?? string.Empty;
-        if (query.Length > 0)
-        {
-            return item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.ServiceName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.ImpactSummary.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.Category.Contains(query, StringComparison.OrdinalIgnoreCase);
-        }
-
-        return true;
+        string q = Query;
+        return q.Length == 0
+            || item.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.ServiceName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.ImpactSummary.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.Category.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool FilterUserItem(object obj)
     {
-        if (obj is not ManagedServiceItem item)
-            return false;
-
-        string query = SearchBox.Text?.Trim() ?? string.Empty;
-        if (query.Length > 0)
-        {
-            return item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.ServiceName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.Publisher.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.BinaryPath.Contains(query, StringComparison.OrdinalIgnoreCase);
-        }
-
-        return true;
+        if (obj is not ManagedServiceItem item) return false;
+        string q = Query;
+        return q.Length == 0
+            || item.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.ServiceName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.Publisher.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.BinaryPath.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
     private bool FilterCoreItem(object obj)
     {
-        if (obj is not CoreProtectedServiceItem item)
-            return false;
-
-        string query = SearchBox.Text?.Trim() ?? string.Empty;
-        if (query.Length > 0)
-        {
-            return item.DisplayName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.ServiceName.Contains(query, StringComparison.OrdinalIgnoreCase)
-                || item.ProtectionReason.Contains(query, StringComparison.OrdinalIgnoreCase);
-        }
-
-        return true;
+        if (obj is not CoreProtectedServiceItem item) return false;
+        string q = Query;
+        return q.Length == 0
+            || item.DisplayName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.ServiceName.Contains(q, StringComparison.OrdinalIgnoreCase)
+            || item.ProtectionReason.Contains(q, StringComparison.OrdinalIgnoreCase);
     }
 
     private void UpdateSelectedButtonCount()
     {
         int msSel = _msItems.Count(x => x.IsSelected && !x.IsPinnedUntouched);
         int userSel = _userItems.Count(x => x.IsSelected && !x.IsPinnedUntouched);
-        int total = msSel + userSel;
         string verb = DisableStartupCheck?.IsChecked == true ? "Stop & Block Boot" : "Stop Selected";
 
-        if (msSel > 0 && userSel > 0)
-            StopSelectedBtnLabel.Text = $"{verb} ({msSel} MS + {userSel} User)";
-        else if (userSel > 0)
-            StopSelectedBtnLabel.Text = $"{verb} ({userSel} User)";
-        else if (msSel > 0)
-            StopSelectedBtnLabel.Text = $"{verb} ({msSel} MS)";
-        else
-            StopSelectedBtnLabel.Text = verb;
+        StopSelectedBtnLabel.Text = (msSel, userSel) switch
+        {
+            ( > 0, > 0) => $"{verb} ({msSel} MS + {userSel} User)",
+            (0, > 0) => $"{verb} ({userSel} User)",
+            ( > 0, 0) => $"{verb} ({msSel} MS)",
+            _ => verb
+        };
 
-        StopSelectedBtn.IsEnabled = !_isBusy && total > 0;
-        RestoreSelectedBtn.IsEnabled = !_isBusy && total > 0;
+        StopSelectedBtn.IsEnabled = !_isBusy && msSel + userSel > 0;
+        RestoreSelectedBtn.IsEnabled = !_isBusy && msSel + userSel > 0;
         RestoreAllBtn.IsEnabled = !_isBusy;
     }
 
@@ -252,9 +205,9 @@ public partial class MainWindow : Window
     {
         _isBusy = isBusy;
         StatusFooterText.Text = text;
-        StatusFooterDot.Fill = isBusy
-            ? new SolidColorBrush(System.Windows.Media.Color.FromRgb(76, 194, 255))
-            : new SolidColorBrush(System.Windows.Media.Color.FromRgb(108, 203, 95));
+        StatusFooterDot.Fill = new SolidColorBrush(isBusy
+            ? System.Windows.Media.Color.FromRgb(76, 194, 255)
+            : System.Windows.Media.Color.FromRgb(108, 203, 95));
         UpdateSelectedButtonCount();
     }
 
@@ -263,136 +216,82 @@ public partial class MainWindow : Window
         if (SecurityHelper.IsAdministrator())
             return true;
 
-        var res = System.Windows.MessageBox.Show(
-            this,
-            "Modifying Windows or User Program services and boot tasks requires Administrator permission.\n\nWould you like to relaunch SvcTrim as Administrator now?",
-            "Administrator Permission Required",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
-
+        var res = System.Windows.MessageBox.Show(this,
+            "Changing services or boot tasks needs Administrator rights.\n\nRelaunch Milos as Administrator now?",
+            "Administrator required", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (res == MessageBoxResult.Yes)
-        {
             ElevateButton_Click(this, new RoutedEventArgs());
-        }
         return false;
     }
 
-    #region Presets, Pin Untouch & Tab Switching
+    #region Presets, pins, tabs
 
     private void SelectSafePreset_Click(object sender, RoutedEventArgs e)
     {
         foreach (var item in _msItems)
             item.IsSelected = !item.IsPinnedUntouched && item.Tier == TrimTier.Safe;
-
         UpdateSelectedButtonCount();
-        int skipped = _msItems.Count(x => x.IsPinnedUntouched && x.Tier == TrimTier.Safe);
-        SetStatus(
-            skipped > 0
-                ? $"Selected Safe MS Preset ({skipped} pinned Untouched skipped; manual User selections preserved)."
-                : "Selected Safe MS Preset (manual User Program selections preserved).",
-            false);
+        SetStatus("Selected Safe Microsoft preset. User Program picks unchanged.", false);
     }
 
     private void SelectAggressivePreset_Click(object sender, RoutedEventArgs e)
     {
         foreach (var item in _msItems)
             item.IsSelected = !item.IsPinnedUntouched;
-
         UpdateSelectedButtonCount();
-        int skipped = _msItems.Count(x => x.IsPinnedUntouched);
-        SetStatus(
-            skipped > 0
-                ? $"Selected Aggressive MS Preset ({skipped} pinned Untouched skipped; manual User selections preserved)."
-                : "Selected Aggressive MS Preset (manual User Program selections preserved).",
-            false);
+        SetStatus("Selected Aggressive Microsoft preset. User Program picks unchanged.", false);
     }
+
+    private IEnumerable<ManagedServiceItem> ActiveItems =>
+        _activeTab == ActiveTab.UserPrograms ? _userItems : _msItems;
 
     private void SelectRunning_Click(object sender, RoutedEventArgs e)
     {
-        if (_activeTab == ActiveTab.UserPrograms)
-        {
-            foreach (var item in _userItems)
-                item.IsSelected = !item.IsPinnedUntouched && item.IsRunning;
-            SetStatus("Selected currently running User Program services (excluding Pinned Untouched).", false);
-        }
-        else
-        {
-            foreach (var item in _msItems)
-                item.IsSelected = !item.IsPinnedUntouched && item.IsRunning;
-            SetStatus("Selected currently running Microsoft services (excluding Pinned Untouched).", false);
-        }
+        foreach (var item in ActiveItems)
+            item.IsSelected = !item.IsPinnedUntouched && item.IsRunning;
         UpdateSelectedButtonCount();
     }
 
     private void SelectNone_Click(object sender, RoutedEventArgs e)
     {
-        if (_activeTab == ActiveTab.UserPrograms)
-        {
-            foreach (var item in _userItems)
-                item.IsSelected = false;
-        }
-        else
-        {
-            foreach (var item in _msItems)
-                item.IsSelected = false;
-        }
+        foreach (var item in ActiveItems)
+            item.IsSelected = false;
         UpdateSelectedButtonCount();
     }
 
-    private void MsHeaderSelectAllCheck_Click(object sender, RoutedEventArgs e)
+    private void ToggleAllVisible(ICollectionView view, object sender)
     {
         if (sender is not System.Windows.Controls.CheckBox cb) return;
         bool check = cb.IsChecked == true;
-        foreach (var obj in _msView)
-        {
+        foreach (var obj in view)
             if (obj is ManagedServiceItem item && !item.IsPinnedUntouched)
                 item.IsSelected = check;
-        }
         UpdateSelectedButtonCount();
     }
 
-    private void UserHeaderSelectAllCheck_Click(object sender, RoutedEventArgs e)
-    {
-        if (sender is not System.Windows.Controls.CheckBox cb) return;
-        bool check = cb.IsChecked == true;
-        foreach (var obj in _userView)
-        {
-            if (obj is ManagedServiceItem item && !item.IsPinnedUntouched)
-                item.IsSelected = check;
-        }
-        UpdateSelectedButtonCount();
-    }
-
-    private void RowSelectionCheckBox_Click(object sender, RoutedEventArgs e)
-    {
-        UpdateSelectedButtonCount();
-    }
+    private void MsHeaderSelectAllCheck_Click(object sender, RoutedEventArgs e) => ToggleAllVisible(_msView, sender);
+    private void UserHeaderSelectAllCheck_Click(object sender, RoutedEventArgs e) => ToggleAllVisible(_userView, sender);
+    private void RowSelectionCheckBox_Click(object sender, RoutedEventArgs e) => UpdateSelectedButtonCount();
 
     private void ToggleUntouchPin_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not System.Windows.Controls.Button btn || btn.Tag is not ManagedServiceItem item)
-            return;
+        if (sender is not System.Windows.Controls.Button { Tag: ManagedServiceItem item }) return;
 
-        bool newPinState = !item.IsPinnedUntouched;
-        item.IsPinnedUntouched = newPinState;
-        if (newPinState)
-            item.IsSuppressedOnBoot = false;
+        bool pin = !item.IsPinnedUntouched;
+        item.IsPinnedUntouched = pin;
+        if (pin) item.IsSuppressedOnBoot = false;
 
-        _app.Engine.SetPinnedUntouched(item.ServiceName, newPinState);
+        _app.Engine.SetPinnedUntouched(item.ServiceName, pin);
         UpdateHeaderCounters(_app.Store.LoadConfig());
         UpdateSelectedButtonCount();
-
-        SetStatus(
-            newPinState
-                ? $"Pinned '{item.DisplayName}' as Untouched — presets and boot guard will never stop it."
-                : $"Unpinned '{item.DisplayName}' — can now be selected or trimmed.",
-            false);
+        SetStatus(pin
+            ? $"Pinned '{item.DisplayName}'. Presets and boot guard will skip it."
+            : $"Unpinned '{item.DisplayName}'.", false);
     }
 
     private void CategoryFilterBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_isLoadingUi) return;
-        _msView.Refresh();
+        if (!_isLoadingUi) _msView.Refresh();
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -415,14 +314,15 @@ public partial class MainWindow : Window
         var activeFg = new SolidColorBrush(System.Windows.Media.Color.FromRgb(242, 242, 242));
         var inactiveFg = new SolidColorBrush(System.Windows.Media.Color.FromRgb(166, 166, 166));
 
-        TabMsBtn.Background = tab == ActiveTab.Microsoft ? activeBg : System.Windows.Media.Brushes.Transparent;
-        TabMsBtn.Foreground = tab == ActiveTab.Microsoft ? activeFg : inactiveFg;
+        void Style(System.Windows.Controls.Button b, bool on)
+        {
+            b.Background = on ? activeBg : System.Windows.Media.Brushes.Transparent;
+            b.Foreground = on ? activeFg : inactiveFg;
+        }
 
-        TabUserBtn.Background = tab == ActiveTab.UserPrograms ? activeBg : System.Windows.Media.Brushes.Transparent;
-        TabUserBtn.Foreground = tab == ActiveTab.UserPrograms ? activeFg : inactiveFg;
-
-        TabCoreBtn.Background = tab == ActiveTab.CoreProtected ? activeBg : System.Windows.Media.Brushes.Transparent;
-        TabCoreBtn.Foreground = tab == ActiveTab.CoreProtected ? activeFg : inactiveFg;
+        Style(TabMsBtn, tab == ActiveTab.Microsoft);
+        Style(TabUserBtn, tab == ActiveTab.UserPrograms);
+        Style(TabCoreBtn, tab == ActiveTab.CoreProtected);
     }
 
     private void TabMsBtn_Click(object sender, RoutedEventArgs e) => ActivateTab(ActiveTab.Microsoft);
@@ -431,133 +331,94 @@ public partial class MainWindow : Window
 
     #endregion
 
-    #region Execution & Boot Guard Handlers
+    #region Actions
 
-    private List<string> GetAllSelectedTargets()
-    {
-        return _msItems.Where(x => x.IsSelected && !x.IsPinnedUntouched).Select(x => x.ServiceName)
-            .Concat(_userItems.Where(x => x.IsSelected && !x.IsPinnedUntouched).Select(x => x.ServiceName))
+    private List<string> GetAllSelectedTargets() =>
+        _msItems.Concat(_userItems)
+            .Where(x => x.IsSelected && !x.IsPinnedUntouched)
+            .Select(x => x.ServiceName)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
-    }
+
+    private bool ShouldDisableStartup =>
+        DisableStartupCheck.IsChecked == true || BootKeepOffSwitch.IsChecked == true;
 
     private async void StopSelectedButton_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy || !RequireElevationOrPrompt()) return;
-
         var targets = GetAllSelectedTargets();
         if (targets.Count == 0) return;
 
-        bool disableStartup = DisableStartupCheck.IsChecked == true || BootKeepOffSwitch.IsChecked == true;
         var sw = Stopwatch.StartNew();
-
-        SetStatus($"Stopping {targets.Count} selected services (MS + manual User) & updating boot package...", isBusy: true);
+        SetStatus($"Stopping {targets.Count} services...", isBusy: true);
         var progress = new Progress<string>(msg => StatusFooterText.Text = msg);
 
-        var summary = await _app.Engine.StopAndSuppressAsync(
-            targets,
-            disableStartup,
-            allowManualUserServices: true,
-            progress);
-        sw.Stop();
-
-        string resultMsg = summary.Failed == 0
-            ? $"Stopped & saved {summary.Succeeded} services into boot package in {sw.Elapsed.TotalSeconds:F1}s."
-            : $"Processed {summary.Succeeded} services ({summary.Failed} busy/protected: {summary.Errors.FirstOrDefault()}).";
-
-        ReloadAllData(resultMsg);
+        var summary = await _app.Engine.StopAndSuppressAsync(targets, ShouldDisableStartup, true, progress);
+        ReloadAllData(summary.Failed == 0
+            ? $"Stopped {summary.Succeeded} services and saved them to the boot list ({sw.Elapsed.TotalSeconds:F1}s)."
+            : $"Stopped {summary.Succeeded}, {summary.Failed} failed: {summary.Errors.FirstOrDefault()}");
     }
 
     private async void RestoreSelectedButton_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy || !RequireElevationOrPrompt()) return;
-
         var targets = GetAllSelectedTargets();
         if (targets.Count == 0) return;
 
-        SetStatus($"Restoring {targets.Count} services to original startup mode...", isBusy: true);
+        SetStatus($"Restoring {targets.Count} services...", isBusy: true);
         var progress = new Progress<string>(msg => StatusFooterText.Text = msg);
-
-        var summary = await _app.Engine.RestoreServicesAsync(targets, startIfOriginallyRunning: true, progress);
-        string msg = summary.Failed == 0
-            ? $"Restored {summary.Succeeded} services to original startup settings."
-            : $"Restored {summary.Succeeded} services ({summary.Failed} errors: {summary.Errors.FirstOrDefault()}).";
-
-        ReloadAllData(msg);
+        var summary = await _app.Engine.RestoreServicesAsync(targets, true, progress);
+        ReloadAllData(summary.Failed == 0
+            ? $"Restored {summary.Succeeded} services."
+            : $"Restored {summary.Succeeded}, {summary.Failed} failed: {summary.Errors.FirstOrDefault()}");
     }
 
     private async void RestoreAllButton_Click(object sender, RoutedEventArgs e)
     {
         if (_isBusy || !RequireElevationOrPrompt()) return;
 
-        var backups = _app.Store.LoadBackups();
-        var config = _app.Store.LoadConfig();
-        var allTouched = backups.Keys
-            .Union(config.SuppressedServices, StringComparer.OrdinalIgnoreCase)
+        var all = _app.Store.LoadBackups().Keys
+            .Union(_app.Store.LoadConfig().SuppressedServices, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        if (allTouched.Count == 0)
+        if (all.Count == 0)
         {
-            SetStatus("No Microsoft or User services have been modified yet.", isBusy: false);
+            SetStatus("Nothing has been changed yet.", false);
             return;
         }
 
-        var confirm = System.Windows.MessageBox.Show(
-            this,
-            $"Restore all {allTouched.Count} backed-up Microsoft and User Program services to their original settings?",
-            "Restore All Defaults",
-            MessageBoxButton.YesNo,
-            MessageBoxImage.Question);
+        if (System.Windows.MessageBox.Show(this,
+                $"Restore all {all.Count} changed services to their original settings?",
+                "Restore all defaults", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return;
 
-        if (confirm != MessageBoxResult.Yes) return;
-
-        SetStatus($"Restoring all {allTouched.Count} services from baseline backup...", isBusy: true);
-        var summary = await _app.Engine.RestoreServicesAsync(allTouched, startIfOriginallyRunning: true);
-
-        ReloadAllData($"Restored {summary.Succeeded} services from baseline backup.");
+        SetStatus($"Restoring {all.Count} services...", isBusy: true);
+        var summary = await _app.Engine.RestoreServicesAsync(all, true);
+        ReloadAllData($"Restored {summary.Succeeded} services from backup.");
     }
 
     private async void SingleRowAction_Click(object sender, RoutedEventArgs e)
     {
-        if (_isBusy || sender is not System.Windows.Controls.Button btn || btn.Tag is not ManagedServiceItem item)
-            return;
+        if (_isBusy || sender is not System.Windows.Controls.Button { Tag: ManagedServiceItem item }) return;
+        if (item.IsPinnedUntouched || !RequireElevationOrPrompt()) return;
 
-        if (item.IsPinnedUntouched)
-        {
-            SetStatus($"'{item.DisplayName}' is pinned as Untouched. Unpin it first to modify.", false);
-            return;
-        }
-
-        if (!RequireElevationOrPrompt())
-            return;
-
-        bool shouldRestore = !item.IsRunning && item.IsDisabled;
-        if (shouldRestore)
+        if (!item.IsRunning && item.IsDisabled)
         {
             SetStatus($"Restoring {item.DisplayName}...", isBusy: true);
-            var summary = await _app.Engine.RestoreServicesAsync([item.ServiceName], startIfOriginallyRunning: true);
-            ReloadAllData(summary.Failed == 0
-                ? $"Restored {item.DisplayName}."
-                : $"Failed to restore {item.ServiceName}: {summary.Errors.FirstOrDefault()}");
+            var s = await _app.Engine.RestoreServicesAsync([item.ServiceName], true);
+            ReloadAllData(s.Failed == 0 ? $"Restored {item.DisplayName}." : $"Failed: {s.Errors.FirstOrDefault()}");
         }
         else
         {
-            bool disableStartup = DisableStartupCheck.IsChecked == true || BootKeepOffSwitch.IsChecked == true;
             SetStatus($"Stopping {item.DisplayName}...", isBusy: true);
-            var summary = await _app.Engine.StopAndSuppressAsync(
-                [item.ServiceName],
-                disableStartup,
-                allowManualUserServices: true);
-            ReloadAllData(summary.Failed == 0
-                ? $"Stopped {item.DisplayName} and added to boot package."
-                : $"Could not stop {item.ServiceName}: {summary.Errors.FirstOrDefault()}");
+            var s = await _app.Engine.StopAndSuppressAsync([item.ServiceName], ShouldDisableStartup, true);
+            ReloadAllData(s.Failed == 0 ? $"Stopped {item.DisplayName} and added it to the boot list." : $"Failed: {s.Errors.FirstOrDefault()}");
         }
     }
 
     private void BootKeepOffSwitch_Click(object sender, RoutedEventArgs e)
     {
         if (_isLoadingUi) return;
-
         if (!RequireElevationOrPrompt())
         {
             BootKeepOffSwitch.IsChecked = false;
@@ -571,14 +432,13 @@ public partial class MainWindow : Window
             var cfg = _app.Store.LoadConfig();
             cfg.EnforceOnBoot = enable;
             _app.Store.SaveConfig(cfg);
-            SetStatus(message, isBusy: false);
         }
         else
         {
             BootKeepOffSwitch.IsChecked = !enable;
-            SetStatus(message, isBusy: false);
-            System.Windows.MessageBox.Show(this, message, "Boot Enforcement Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            System.Windows.MessageBox.Show(this, message, "Boot guard", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+        SetStatus(message, false);
     }
 
     private void CloseToTrayCheck_Click(object sender, RoutedEventArgs e)
@@ -591,16 +451,13 @@ public partial class MainWindow : Window
 
     private void RefreshButton_Click(object sender, RoutedEventArgs e)
     {
-        if (!_isBusy)
-            ReloadAllData();
+        if (!_isBusy) ReloadAllData();
     }
 
     private void ElevateButton_Click(object sender, RoutedEventArgs e)
     {
         if (SecurityHelper.TryRelaunchAsAdministrator("--force-show"))
-        {
             _app.ShutdownCompletely();
-        }
     }
 
     private void OpenBackupFolder_Click(object sender, RoutedEventArgs e)
@@ -608,15 +465,10 @@ public partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(_app.Store.StorageDirectory);
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = _app.Store.StorageDirectory,
-                UseShellExecute = true
-            });
+            Process.Start(new ProcessStartInfo { FileName = _app.Store.StorageDirectory, UseShellExecute = true });
         }
         catch
         {
-            // Ignore shell open error
         }
     }
 
@@ -627,7 +479,7 @@ public partial class MainWindow : Window
             ReloadAllData();
             e.Handled = true;
         }
-        else if (e.Key == Key.F && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        else if (e.Key == Key.F && Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
         {
             SearchBox.Focus();
             SearchBox.SelectAll();
@@ -637,11 +489,9 @@ public partial class MainWindow : Window
 
     private void Window_Closing(object sender, CancelEventArgs e)
     {
-        if (_app.IsShuttingDown)
-            return;
+        if (_app.IsShuttingDown) return;
 
-        var cfg = _app.Store.LoadConfig();
-        if (cfg.MinimizeToTrayOnClose)
+        if (_app.Store.LoadConfig().MinimizeToTrayOnClose)
         {
             e.Cancel = true;
             Hide();

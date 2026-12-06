@@ -1,33 +1,45 @@
-# SvcTrim
+# Milos
 
-A native, lightweight Windows 10/11 desktop utility (`.NET 10 / WPF`) for stopping and suppressing non-essential Microsoft background services — plus optional manual control over third-party user program services in the same boot package.
+A small Windows 10/11 desktop tool (.NET 10, WPF) for stopping Windows services you don't need, and keeping them off after a reboot.
 
-## Output Executable
+## What it does
 
-- **Standalone Binary:** `dist\SvcTrim.exe`
-- Double-clicking `SvcTrim.exe` prompts for **Administrator** elevation via Windows UAC (or runs in Read-Only Preview Mode if declined).
+- **Microsoft tab** — a curated list of non-essential Microsoft services (telemetry, error reporting, Xbox, retail demo, fax, Remote Registry, and so on). Two presets: *Safe* and *Aggressive*.
+- **User Programs tab** — every third-party service on the machine (launcher helpers, OEM utilities, updaters). Nothing here is selected by default; you tick the ones you want stopped.
+- **Core OS tab** — read-only. RPC, networking, audio, Defender, Store/AppX, Windows Update and similar are locked and can't be touched.
+- **Pin Untouch** — lock any service so presets, the tray menu and the boot guard always skip it.
+- **Block starting on boot** — stopped services are set to *Disabled* so Windows won't start them.
+- **Boot guard in tray** — registers a logon scheduled task (`\Milos\BootGuard`, highest privileges, no UAC prompt) that starts Milos in the tray and re-stops everything in your boot list.
+- **Tray menu** — left-click opens the window, right-click opens quick actions.
+- **Restore** — the original startup type of every service is saved before the first change, so *Restore All Defaults* puts things back exactly as they were.
 
-## Key Features
+## Where your data is stored
 
-1. **Three-Tab Service Control**
-   - **Microsoft Services:** Curated non-essential Windows 10/11 services (`Safe` and `Aggressive` tiers). Presets only auto-select services in this tab.
-   - **User Programs (Manual Selection):** Lists all third-party / user-installed Windows services (e.g., OEM utilities, game launcher helpers, updater daemons) unchecked by default. Manually check any user program services you want to stop — they combine seamlessly into **`Stop Selected (X MS + Y User)`** and are saved into the **exact same Boot Suppression Package & Baseline Backup** as Microsoft services.
-   - **Core Protected (Read-Only):** Core Windows OS internals (RPC, Networking, Wi-Fi, Audio, Defender, AppX/Store, Windows Input) are hard-locked so Windows stability is never compromised.
+Settings and backups are kept outside the repo, per machine:
 
-2. **Pin Untouch (Per-Service Exclusion Lock)**
-   - Click **Pin Untouch** on any Microsoft or User service (for example, `Spooler` if you use a printer, or Xbox services if you play PC Game Pass) to lock it as **Untouched**.
-   - Pinned services cannot be checked accidentally and are automatically skipped by **Safe MS**, **Aggressive MS**, Boot Guard, and Taskbar Tray quick actions.
+```
+C:\ProgramData\Milos\config.json            # boot list, pinned services, toggles
+C:\ProgramData\Milos\baseline_backup.json   # original startup types
+```
 
-3. **Keep Off at Boot (Unified MS + Manual User Package)**
-   - Toggling **Keep off on boot** sets stopped Microsoft and manually-stopped User services to `Disabled` and registers an elevated Windows Logon Scheduled Task (`\SvcTrim\BootGuard`) with `HighestAvailable` privileges (no UAC popup at login, works on AC and battery power).
-   - Launches silently into the taskbar notification area (`--tray --enforce`) and keeps your entire saved package off across reboots.
+## Build
 
-4. **Taskbar Tray Menu & Baseline Backup**
-   - **Left-click** the tray icon to open SvcTrim; **right-click** to open the compact dark Windows 11 flyout menu.
-   - Every modified Microsoft or User service has its original Windows startup configuration snapshotted to `C:\ProgramData\SvcTrim\baseline_backup.json` before first change, so **Restore All Defaults** reverts everything cleanly.
-
-## Building from Source
+Requires the .NET 10 SDK.
 
 ```powershell
-dotnet publish SvcTrim.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o dist
+dotnet publish Milos.csproj -c Release -r win-x64 --no-self-contained -p:PublishSingleFile=true -o dist
 ```
+
+Run `dist\Milos.exe`. It asks for Administrator rights; if you decline it opens in read-only preview mode.
+
+## Command line
+
+| Argument | Effect |
+| --- | --- |
+| `--tray --enforce` | Start hidden in the tray and apply the boot list (used by the boot guard task) |
+| `--preview` | Open without requesting elevation |
+| `--selftest` | Scan services and check the safety rules, then exit |
+
+## Disclaimer
+
+Disabling services can break features that depend on them. Everything is reversible from inside the app, but use it at your own risk.

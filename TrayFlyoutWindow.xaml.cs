@@ -1,10 +1,10 @@
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
-using SvcTrim.Models;
-using SvcTrim.Services;
+using Milos.Models;
+using Milos.Services;
 
-namespace SvcTrim;
+namespace Milos;
 
 public partial class TrayFlyoutWindow : Window
 {
@@ -27,7 +27,6 @@ public partial class TrayFlyoutWindow : Window
     {
         RefreshQuickStatus();
 
-        // Ensure layout height is measured before positioning above taskbar
         Show();
         UpdateLayout();
 
@@ -50,7 +49,6 @@ public partial class TrayFlyoutWindow : Window
         double targetLeft = cursorDipX - (ActualWidth / 2.0);
         double targetTop = cursorDipY - ActualHeight - 10;
 
-        // Clamp inside monitor working area (never overlap taskbar or clip off-screen)
         if (targetLeft + ActualWidth > workRight - 8)
             targetLeft = workRight - ActualWidth - 8;
         if (targetLeft < workLeft + 8)
@@ -83,7 +81,6 @@ public partial class TrayFlyoutWindow : Window
             int pkgCount = cfg.SuppressedServices.Count;
 
             StatusSummaryText.Text = $"{runningMs} MS running · {pkgCount} in boot package";
-
             BootEnforceSwitch.IsChecked = cfg.EnforceOnBoot && BootSchedulerService.IsBootTaskRegistered();
         }
         finally

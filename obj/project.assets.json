@@ -153,13 +153,13 @@
     "C:\\Users\\Luni\\.nuget\\packages\\": {}
   },
   "project": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "restore": {
-      "projectUniqueName": "c:\\Users\\Luni\\Desktop\\Milos\\SvcTrim.csproj",
-      "projectName": "SvcTrim",
-      "projectPath": "c:\\Users\\Luni\\Desktop\\Milos\\SvcTrim.csproj",
+      "projectUniqueName": "C:\\Users\\Luni\\Desktop\\Milos\\Milos.csproj",
+      "projectName": "Milos",
+      "projectPath": "C:\\Users\\Luni\\Desktop\\Milos\\Milos.csproj",
       "packagesPath": "C:\\Users\\Luni\\.nuget\\packages\\",
-      "outputPath": "c:\\Users\\Luni\\Desktop\\Milos\\obj\\",
+      "outputPath": "C:\\Users\\Luni\\Desktop\\Milos\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
         "C:\\Users\\Luni\\AppData\\Roaming\\NuGet\\NuGet.Config"

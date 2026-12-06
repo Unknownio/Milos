@@ -1,43 +1,29 @@
 using System.Diagnostics;
-using SvcTrim.Models;
+using Milos.Models;
 
-namespace SvcTrim.Services;
+namespace Milos.Services;
 
 public static class ServiceCatalog
 {
-    /// <summary>
-    /// Core Windows OS services that must NEVER be stopped or disabled under any circumstance.
-    /// Protects RPC, login, networking, audio, Windows Defender, AppX/Store, and input.
-    /// </summary>
     public static readonly HashSet<string> HardProtectedServices = new(StringComparer.OrdinalIgnoreCase)
     {
-        // Core RPC, Kernel/Session Brokers & Accounts
         "RpcSs", "DcomLaunch", "RpcEptMapper", "LSM", "SamSs", "EventLog", "EventSystem",
         "PlugPlay", "Power", "ProfSvc", "UserManager", "BrokerInfrastructure",
         "SystemEventsBroker", "CoreMessagingRegistrar", "StateRepository", "Appinfo",
         "gpsvc", "Schedule", "TimeBrokerSvc", "Themes", "FontCache", "TextInputManagementService",
 
-        // Networking, DNS, DHCP, Wi-Fi & Firewall
         "BFE", "mpssvc", "Dhcp", "Dnscache", "Nsi", "Netman", "NlaSvc", "netprofm",
         "WlanSvc", "Wcmsvc", "WinHttpAutoProxySvc", "iphlpsvc",
 
-        // Audio & Multimedia
         "Audiosrv", "AudioEndpointBuilder", "MMCSS", "FrameServer",
 
-        // Security, Cryptography & AppX / Installer
         "CryptSvc", "KeyIso", "VaultSvc", "WinDefend", "SecurityHealthService",
         "WdNisSvc", "wscsvc", "AppXSvc", "ClipSVC", "LicenseManager",
         "TrustedInstaller", "msiserver", "wuauserv", "UsoSvc", "BITS"
     };
 
-    /// <summary>
-    /// Curated catalog of genuine non-essential Microsoft services in Windows 10 & Windows 11.
-    /// Every entry is verified at runtime to ensure its binary resides inside the Windows OS directory
-    /// and is authored by Microsoft before it can ever appear as trimmable.
-    /// </summary>
     public static readonly IReadOnlyList<CatalogEntry> Entries =
     [
-        // --- Telemetry & Diagnostics (Safe) ---
         new("DiagTrack", "Telemetry & Diagnostics", TrimTier.Safe,
             "Primary Microsoft Connected User Experiences background telemetry uploader."),
         new("dmwappushservice", "Telemetry & Diagnostics", TrimTier.Safe,
@@ -53,7 +39,6 @@ public static class ServiceCatalog
         new("wisvc", "Telemetry & Diagnostics", TrimTier.Safe,
             "Windows Insider Service — only needed if enrolled in Insider preview builds."),
 
-        // --- Cloud, Retail & Mixed Reality Bloat (Safe) ---
         new("RetailDemo", "Retail & Bloat", TrimTier.Safe,
             "In-store retail kiosk demo loop built into consumer Windows installations."),
         new("MapsBroker", "Retail & Bloat", TrimTier.Safe,
@@ -73,7 +58,6 @@ public static class ServiceCatalog
         new("perceptionsimulation", "Retail & Bloat", TrimTier.Safe,
             "Mixed Reality perception simulation service."),
 
-        // --- Xbox Services (Safe — clearly marked for Game Pass users) ---
         new("XblAuthManager", "Xbox & MS Gaming", TrimTier.Safe,
             "Xbox Live Auth Manager — safe to stop unless you use the Xbox App or PC Game Pass."),
         new("XblGameSave", "Xbox & MS Gaming", TrimTier.Safe,
@@ -83,7 +67,6 @@ public static class ServiceCatalog
         new("XboxGipSvc", "Xbox & MS Gaming", TrimTier.Safe,
             "Xbox Accessory Management for proprietary Xbox Wireless Adapter peripherals."),
 
-        // --- Legacy Telephony, Fax & Network (Safe) ---
         new("Fax", "Print, Fax & Hardware", TrimTier.Safe,
             "Legacy dial-up phone line Fax send and receive service."),
         new("PhoneSvc", "Print, Fax & Hardware", TrimTier.Safe,
@@ -105,7 +88,6 @@ public static class ServiceCatalog
         new("icssvc", "Remote & Legacy", TrimTier.Safe,
             "Windows Mobile Hotspot — only needed if turning this PC into a Wi-Fi hotspot."),
 
-        // --- Aggressive / Gaming Tier (Higher RAM & Disk savings, explicit feature trade-offs) ---
         new("SysMain", "Disk & Search", TrimTier.Aggressive,
             "Superfetch — preloads apps into RAM with background disk I/O; unneeded on fast SSDs."),
         new("WSearch", "Disk & Search", TrimTier.Aggressive,
@@ -161,10 +143,6 @@ public static class ServiceCatalog
     public static readonly Dictionary<string, CatalogEntry> ByServiceName =
         Entries.ToDictionary(e => e.ServiceName, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Verifies that a service's executable path genuinely belongs to Microsoft Windows OS
-    /// (inside C:\Windows\System32 or SysWOW64) and NOT a user program, game, anti-cheat, or 3rd-party driver.
-    /// </summary>
     public static (bool IsMicrosoftSystemBinary, string PublisherLabel, string NormalizedExecutable) InspectBinaryOrigin(string? rawImagePath)
     {
         if (string.IsNullOrWhiteSpace(rawImagePath))
@@ -187,7 +165,6 @@ public static class ServiceCatalog
             return (false, pub, exePath);
         }
 
-        // Exclude WindowsApps or installer caches if any service lives there
         string? company = TryGetCompanyName(exePath);
         if (!string.IsNullOrWhiteSpace(company))
         {
@@ -195,8 +172,6 @@ public static class ServiceCatalog
             return (isMs, company, exePath);
         }
 
-        // svchost.exe or core system32 binaries always resolve to Microsoft Corporation;
-        // if file metadata is inaccessible, verify standard svchost/system32 path.
         string system32 = Environment.GetFolderPath(Environment.SpecialFolder.System);
         bool inSystem32 = exePath.StartsWith(system32 + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
         return (inSystem32, inSystem32 ? "Microsoft Windows OS" : "Unknown", exePath);
@@ -232,7 +207,6 @@ public static class ServiceCatalog
         }
         catch
         {
-            // Ignore locked or protected file metadata errors
         }
         return null;
     }

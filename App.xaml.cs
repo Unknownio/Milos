@@ -1,9 +1,9 @@
 using System.Windows;
 using System.Windows.Threading;
-using SvcTrim.Models;
-using SvcTrim.Services;
+using Milos.Models;
+using Milos.Services;
 
-namespace SvcTrim;
+namespace Milos;
 
 public partial class App : System.Windows.Application
 {
@@ -39,6 +39,11 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
+        if (SecurityHelper.IsAdministrator())
+        {
+            BootSchedulerService.MigrateLegacyBootTaskIfNeeded();
+        }
+
         InitializeTrayIcon();
 
         _pipeServerCts = SecurityHelper.StartSingleInstancePipeServer(() =>
@@ -58,7 +63,7 @@ public partial class App : System.Windows.Application
             var summary = await Engine.EnforceConfiguredServicesAsync();
             if (summary.Succeeded > 0)
             {
-                NotifyMainWindowStateChanged($"Boot guard enforced {summary.Succeeded} suppressed Microsoft services.");
+                NotifyMainWindowStateChanged($"Boot guard enforced {summary.Succeeded} suppressed services.");
             }
         }
     }
@@ -76,7 +81,6 @@ public partial class App : System.Windows.Application
         }
         catch
         {
-            // Fallback to default application icon
         }
 
         _trayIconHandle ??= System.Drawing.SystemIcons.Shield;
@@ -84,7 +88,7 @@ public partial class App : System.Windows.Application
         _notifyIcon = new System.Windows.Forms.NotifyIcon
         {
             Icon = _trayIconHandle,
-            Text = "SvcTrim — Microsoft Service Control",
+            Text = "Milos — Service Control",
             Visible = true
         };
 
@@ -111,7 +115,6 @@ public partial class App : System.Windows.Application
 
     private void StartBackgroundGuardTimer()
     {
-        // Periodically verify suppressed services haven't been silently restarted by Windows Update triggers
         _watchdogTimer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMinutes(10)
@@ -161,8 +164,8 @@ public partial class App : System.Windows.Application
         {
             var res = System.Windows.MessageBox.Show(
                 _mainWindow!,
-                "Administrator permission is required to stop Windows services from the taskbar menu.\n\nRelaunch SvcTrim as Administrator now?",
-                "SvcTrim — Administrator Required",
+                "Administrator permission is required to stop Windows services from the taskbar menu.\n\nRelaunch Milos as Administrator now?",
+                "Milos — Administrator Required",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Question);
 
@@ -184,7 +187,6 @@ public partial class App : System.Windows.Application
         var snapshot = Engine.ScanSystemServices();
         var cfg = Store.LoadConfig();
 
-        // Combine MS preset services (skipping PinnedUntouched) + any manually saved User Program services in the boot package
         var msTargets = snapshot.MicrosoftServices
             .Where(s => s.Tier <= maxTier && !s.IsPinnedUntouched)
             .Select(s => s.ServiceName);
@@ -199,7 +201,7 @@ public partial class App : System.Windows.Application
         string label = maxTier == TrimTier.Safe ? "Safe Trim" : "Aggressive Trim";
         string msg = $"Applied {label} (+ saved User package): {summary.Succeeded} services stopped & suppressed.";
         NotifyMainWindowStateChanged(msg);
-        ShowTrayBalloon("SvcTrim", msg);
+        ShowTrayBalloon("Milos", msg);
     }
 
     public async Task ExecuteReenforceFromTrayAsync()
@@ -213,14 +215,14 @@ public partial class App : System.Windows.Application
         var cfg = Store.LoadConfig();
         if (cfg.SuppressedServices.Count == 0)
         {
-            ShowTrayBalloon("SvcTrim", "No suppressed services saved yet. Choose Apply Safe Trim or select services first.");
+            ShowTrayBalloon("Milos", "No suppressed services saved yet. Choose Apply Safe Trim or select services first.");
             return;
         }
 
         var summary = await Engine.EnforceConfiguredServicesAsync();
-        string msg = $"Re-enforced {summary.Succeeded} suppressed Microsoft services.";
+        string msg = $"Re-enforced {summary.Succeeded} suppressed services.";
         NotifyMainWindowStateChanged(msg);
-        ShowTrayBalloon("SvcTrim", msg);
+        ShowTrayBalloon("Milos", msg);
     }
 
     public async Task ExecuteRestoreAllFromTrayAsync()
@@ -236,14 +238,14 @@ public partial class App : System.Windows.Application
         var all = backups.Keys.Union(cfg.SuppressedServices, StringComparer.OrdinalIgnoreCase).ToList();
         if (all.Count == 0)
         {
-            ShowTrayBalloon("SvcTrim", "All services are already at their baseline Windows settings.");
+            ShowTrayBalloon("Milos", "All services are already at their baseline Windows settings.");
             return;
         }
 
         var summary = await Engine.RestoreServicesAsync(all, startIfOriginallyRunning: true);
         string msg = $"Restored {summary.Succeeded} services to original Windows settings.";
         NotifyMainWindowStateChanged(msg);
-        ShowTrayBalloon("SvcTrim", msg);
+        ShowTrayBalloon("Milos", msg);
     }
 
     public void NotifyMainWindowStateChanged(string statusMessage)
@@ -258,7 +260,7 @@ public partial class App : System.Windows.Application
     {
         if (_shownMinimizeHint) return;
         _shownMinimizeHint = true;
-        ShowTrayBalloon("SvcTrim is running in the tray", "Right-click the SvcTrim taskbar icon anytime for quick controls.");
+        ShowTrayBalloon("Milos is running in the tray", "Right-click the Milos taskbar icon anytime for quick controls.");
     }
 
     public void ShowTrayBalloon(string title, string message)

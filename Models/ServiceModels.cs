@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
-namespace SvcTrim.Models;
+namespace Milos.Models;
 
 public enum TrimTier
 {
@@ -44,16 +44,8 @@ public sealed class ServiceBackupEntry
 
 public sealed class AppConfig
 {
-    /// <summary>
-    /// Unified boot &amp; tray suppression package (contains selected Microsoft services AND manually selected User Program services).
-    /// </summary>
     public HashSet<string> SuppressedServices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Services explicitly pinned as "Untouched" by the user so presets and boot guard never stop them.
-    /// </summary>
     public HashSet<string> PinnedUntouchedServices { get; set; } = new(StringComparer.OrdinalIgnoreCase);
-
     public bool EnforceOnBoot { get; set; }
     public bool StartMinimizedToTray { get; set; } = true;
     public bool MinimizeToTrayOnClose { get; set; } = true;

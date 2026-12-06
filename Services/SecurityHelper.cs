@@ -4,11 +4,11 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 using System.Security.Principal;
 
-namespace SvcTrim.Services;
+namespace Milos.Services;
 
 public static class SecurityHelper
 {
-    public const string SingleInstancePipeName = "SvcTrim_SingleInstance_IPC_v2";
+    public const string SingleInstancePipeName = "Milos_SingleInstance_IPC_v1";
 
     public static bool IsAdministrator()
     {
@@ -21,13 +21,9 @@ public static class SecurityHelper
     {
         return Environment.ProcessPath
             ?? Process.GetCurrentProcess().MainModule?.FileName
-            ?? Path.Combine(AppContext.BaseDirectory, "SvcTrim.exe");
+            ?? Path.Combine(AppContext.BaseDirectory, "Milos.exe");
     }
 
-    /// <summary>
-    /// Attempts to relaunch the current executable elevated via UAC ("runas").
-    /// Returns true if the elevated process started, false if the user declined UAC.
-    /// </summary>
     public static bool TryRelaunchAsAdministrator(string arguments = "")
     {
         try
@@ -65,23 +61,26 @@ public static class SecurityHelper
         }
     }
 
-    public static void TerminateOtherSvcTrimInstances()
+    public static void TerminateOtherInstances()
     {
         int currentPid = Environment.ProcessId;
-        foreach (var proc in Process.GetProcessesByName("SvcTrim"))
+        foreach (string procName in new[] { "Milos", "SvcTrim" })
         {
-            using (proc)
+            foreach (var proc in Process.GetProcessesByName(procName))
             {
-                if (proc.Id == currentPid)
-                    continue;
-                try
+                using (proc)
                 {
-                    proc.Kill();
-                    proc.WaitForExit(2000);
-                }
-                catch
-                {
-                    // Ignore if insufficient privileges or already exited
+                    if (proc.Id == currentPid)
+                        continue;
+                    try
+                    {
+                        proc.Kill();
+                        proc.WaitForExit(2000);
+                    }
+                    catch
+                    {
+                        // Ignore if insufficient privileges or already exited
+                    }
                 }
             }
         }

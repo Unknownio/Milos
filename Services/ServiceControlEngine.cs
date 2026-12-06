@@ -2,9 +2,9 @@ using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.ServiceProcess;
 using Microsoft.Win32;
-using SvcTrim.Models;
+using Milos.Models;
 
-namespace SvcTrim.Services;
+namespace Milos.Services;
 
 public sealed record ScanSnapshot(
     List<ManagedServiceItem> MicrosoftServices,
@@ -72,10 +72,8 @@ public sealed class ServiceControlEngine
                 bool suppressed = config.SuppressedServices.Contains(svcName);
                 bool pinnedUntouched = config.PinnedUntouchedServices.Contains(svcName);
 
-                // 1. Third-party / User Program Service — Manual checkbox control + same Boot Suppression Package!
                 if (!isMsBinary)
                 {
-                    // Guard just in case a hard-protected name ever matched
                     if (ServiceCatalog.HardProtectedServices.Contains(svcName))
                     {
                         coreProtected.Add(new CoreProtectedServiceItem
@@ -106,13 +104,11 @@ public sealed class ServiceControlEngine
                         OriginalStartLabel = backup != null ? BackupAndConfigStore.FormatBackupLabel(backup) : null,
                         IsSuppressedOnBoot = suppressed,
                         IsPinnedUntouched = pinnedUntouched,
-                        // User services are NEVER auto-selected by default; only selected if already in the user's saved boot package
                         IsSelected = !pinnedUntouched && suppressed
                     });
                     continue;
                 }
 
-                // 2. Hard-protected Core Windows OS service OR unlisted Microsoft OS service
                 bool isHardProtected = ServiceCatalog.HardProtectedServices.Contains(svcName);
                 CatalogEntry? catalogEntry = null;
                 bool inCatalog = !isHardProtected && ServiceCatalog.ByServiceName.TryGetValue(svcName, out catalogEntry);
@@ -133,7 +129,6 @@ public sealed class ServiceControlEngine
                     continue;
                 }
 
-                // 3. Verified non-essential Microsoft service from curated catalog
                 msServices.Add(new ManagedServiceItem
                 {
                     ServiceName = svcName,
@@ -165,10 +160,7 @@ public sealed class ServiceControlEngine
         });
 
         userServices.Sort((a, b) =>
-        {
-            // Show running or suppressed user services neatly sorted by DisplayName
-            return string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase);
-        });
+            string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase));
 
         coreProtected.Sort((a, b) =>
             string.Compare(a.DisplayName, b.DisplayName, StringComparison.OrdinalIgnoreCase));
@@ -191,10 +183,6 @@ public sealed class ServiceControlEngine
         _store.SaveConfig(config);
     }
 
-    /// <summary>
-    /// Stops and suppresses selected services (both Microsoft trimmable services and manually selected User Program services)
-    /// into the unified boot package, skipping any service pinned as Untouched unless forceSingleOverride is true.
-    /// </summary>
     public async Task<OperationSummary> StopAndSuppressAsync(
         IEnumerable<string> targetServiceNames,
         bool disableStartup,
@@ -228,7 +216,6 @@ public sealed class ServiceControlEngine
                         using var sc = new ServiceController(svcName);
                         bool isRunning = sc.Status != ServiceControllerStatus.Stopped;
 
-                        // Snapshot baseline before touching anything (works identically for MS and User services)
                         if (startVal >= 0)
                         {
                             _store.EnsureBackedUp(svcName, startVal, delayedAuto, isRunning);
@@ -236,7 +223,7 @@ public sealed class ServiceControlEngine
 
                         if (disableStartup)
                         {
-                            SetServiceStartupConfig(svcName, startType: 4 /* SERVICE_DISABLED */, delayedAuto: false);
+                            SetServiceStartupConfig(svcName, startType: 4, delayedAuto: false);
                         }
 
                         sc.Refresh();
@@ -260,7 +247,6 @@ public sealed class ServiceControlEngine
                                             }
                                             catch
                                             {
-                                                // Best effort on dependent target
                                             }
                                         }
                                     }
@@ -278,7 +264,6 @@ public sealed class ServiceControlEngine
                             }
                             catch (System.ServiceProcess.TimeoutException)
                             {
-                                // Service received stop signal and is winding down
                             }
                         }
 
@@ -332,7 +317,7 @@ public sealed class ServiceControlEngine
                         VerifyAllowedTargetOrThrow(svcName, allowManualUserServices: true);
                         progress?.Report($"Restoring {svcName}...");
 
-                        int targetStart = 3; // Default Manual if never backed up
+                        int targetStart = 3;
                         bool targetDelayed = false;
                         bool startNow = false;
 
@@ -357,7 +342,6 @@ public sealed class ServiceControlEngine
                                 }
                                 catch (System.ServiceProcess.TimeoutException)
                                 {
-                                    // Starting asynchronously
                                 }
                             }
                         }
@@ -382,10 +366,6 @@ public sealed class ServiceControlEngine
         return new OperationSummary(succeeded, errors.Count, errors);
     }
 
-    /// <summary>
-    /// Enforces the unified boot package (both suppressed Microsoft services AND manually suppressed User Program services),
-    /// always respecting PinnedUntouchedServices.
-    /// </summary>
     public async Task<OperationSummary> EnforceConfiguredServicesAsync()
     {
         var config = _store.LoadConfig();
@@ -413,7 +393,6 @@ public sealed class ServiceControlEngine
 
     private static void VerifyAllowedTargetOrThrow(string svcName, bool allowManualUserServices)
     {
-        // Rule 1: Never touch hard-protected core Windows OS services
         if (ServiceCatalog.HardProtectedServices.Contains(svcName))
             throw new InvalidOperationException("Service is on the Hard-Protected OS core list.");
 
@@ -422,13 +401,11 @@ public sealed class ServiceControlEngine
 
         if (isMs)
         {
-            // Rule 2: Microsoft OS binaries are ONLY modifiable if in the verified non-essential catalog
             if (!ServiceCatalog.ByServiceName.ContainsKey(svcName))
                 throw new InvalidOperationException("Core / unlisted Microsoft OS service cannot be modified.");
         }
         else
         {
-            // Rule 3: User / third-party program services are ONLY modifiable when manually selected or in boot package
             if (!allowManualUserServices)
                 throw new InvalidOperationException("User program service cannot be modified by automatic MS presets.");
         }
@@ -491,7 +468,7 @@ public sealed class ServiceControlEngine
         return ex.Message;
     }
 
-    #region Native SCM Configuration P/Invoke (Instant, Zero Console Flash)
+    #region Native SCM Configuration P/Invoke
 
     private const uint SC_MANAGER_CONNECT = 0x0001;
     private const uint SERVICE_CHANGE_CONFIG = 0x0002;
@@ -558,7 +535,7 @@ public sealed class ServiceControlEngine
                     throw new Win32Exception(Marshal.GetLastWin32Error());
                 }
 
-                if (startType == 2 /* Automatic */)
+                if (startType == 2)
                 {
                     var info = new SERVICE_DELAYED_AUTO_START_INFO { fDelayedAutostart = delayedAuto };
                     ChangeServiceConfig2W(svc, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, ref info);

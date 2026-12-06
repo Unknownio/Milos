@@ -1,7 +1,7 @@
 using System.Text.Json;
-using SvcTrim.Models;
+using Milos.Models;
 
-namespace SvcTrim.Services;
+namespace Milos.Services;
 
 public sealed class BackupAndConfigStore
 {
@@ -18,19 +18,17 @@ public sealed class BackupAndConfigStore
 
     public BackupAndConfigStore()
     {
-        // Prefer ProgramData\SvcTrim when writable (Administrator & Boot Task share this exact path),
-        // falling back to LocalAppData\SvcTrim in non-elevated preview mode if ProgramData isn't created yet.
-        string commonDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData),
-            "SvcTrim");
-        string localDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "SvcTrim");
+        string commonBase = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        string localBase = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+        string commonDir = Path.Combine(commonBase, "Milos");
+        string localDir = Path.Combine(localBase, "Milos");
 
         if (SecurityHelper.IsAdministrator())
         {
             Directory.CreateDirectory(commonDir);
             StorageDirectory = commonDir;
+            MigrateLegacyFolderIfNeeded(Path.Combine(commonBase, "SvcTrim"), commonDir);
         }
         else if (Directory.Exists(commonDir))
         {
@@ -40,6 +38,30 @@ public sealed class BackupAndConfigStore
         {
             Directory.CreateDirectory(localDir);
             StorageDirectory = localDir;
+            MigrateLegacyFolderIfNeeded(Path.Combine(localBase, "SvcTrim"), localDir);
+        }
+    }
+
+    private static void MigrateLegacyFolderIfNeeded(string legacyDir, string newDir)
+    {
+        try
+        {
+            if (!Directory.Exists(legacyDir))
+                return;
+
+            foreach (string fileName in new[] { "config.json", "baseline_backup.json" })
+            {
+                string src = Path.Combine(legacyDir, fileName);
+                string dst = Path.Combine(newDir, fileName);
+                if (File.Exists(src) && !File.Exists(dst))
+                {
+                    File.Copy(src, dst, overwrite: false);
+                }
+            }
+        }
+        catch
+        {
+            // Ignore migration errors if locked or inaccessible
         }
     }
 
@@ -116,7 +138,7 @@ public sealed class BackupAndConfigStore
         {
             var backups = LoadBackups();
             if (backups.ContainsKey(serviceName))
-                return; // Never overwrite original baseline snapshot!
+                return;
 
             backups[serviceName] = new ServiceBackupEntry
             {

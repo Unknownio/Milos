@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "aE86bOey+VI=",
+  "dgSpecHash": "xw0MN9quwc4=",
   "success": true,
-  "projectFilePath": "c:\\Users\\Luni\\Desktop\\Milos\\SvcTrim.csproj",
+  "projectFilePath": "C:\\Users\\Luni\\Desktop\\Milos\\Milos.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\Luni\\.nuget\\packages\\microsoft.net.illink.tasks\\10.0.15\\microsoft.net.illink.tasks.10.0.15.nupkg.sha512",
     "C:\\Users\\Luni\\.nuget\\packages\\system.serviceprocess.servicecontroller\\10.0.15\\system.serviceprocess.servicecontroller.10.0.15.nupkg.sha512",
